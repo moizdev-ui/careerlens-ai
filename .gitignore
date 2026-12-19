@@ -1,0 +1,14 @@
+.venv/
+.vs/
+careerlens-ai/
+**/__pycache__/
+*.py[cod]
+.pytest_cache/
+backend/data/raw/
+backend/data/processed/*.csv
+backend/saved_models/
+frontend/node_modules/
+frontend/dist/
+**/dist/
+.DS_Store
+~$*.docx

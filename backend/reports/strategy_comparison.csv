@@ -1,0 +1,6 @@
+model,candidate,cv_macro_f1_mean,cv_macro_f1_std,test_macro_f1_mean_5_runs,test_macro_f1_std_5_runs,test_accuracy_mean_5_runs
+A,neural_network,0.7808,0.0095,0.7673,0.0299,0.7844
+B,gradient_boosting,0.7215,0.0119,0.7799,0.0078,0.7781
+C,sgd_linear,0.6443,0.0091,0.8021,0.0264,0.7951
+D,logistic_regression,0.6396,0.0032,0.8323,0.0091,0.8229
+E,linear_svm_calibrated,0.5649,0.0087,0.5812,0.0121,0.6596

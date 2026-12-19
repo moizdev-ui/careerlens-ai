@@ -1,0 +1,36 @@
+{
+  "source": "Saharsha11/job-resume-matching",
+  "raw_records": {
+    "cv": 9544,
+    "job": 1167,
+    "matches": 122560
+  },
+  "raw_label_distribution": {
+    "medium_positive": 70636,
+    "weak_positive": 51150,
+    "strong_positive": 774
+  },
+  "total_cleaned_pairs": 122560,
+  "class_distribution": {
+    "Weak Match": 51150,
+    "Medium Match": 70636,
+    "Strong Match": 774
+  },
+  "category_distribution": {
+    "INFORMATION-TECHNOLOGY": 74457,
+    "FINANCE": 24684,
+    "BUSINESS-DEVELOPMENT": 9867,
+    "SALES": 7123,
+    "HR": 6429
+  },
+  "train_test_split": "80/20 stratified; training uses all pairs; test set balanced",
+  "excluded_precomputed_columns": [
+    "semantic_score",
+    "skill_score",
+    "candidate_rank",
+    "candidate_rank_pct",
+    "final_score",
+    "raw_score"
+  ],
+  "feature_count": 3010
+}
