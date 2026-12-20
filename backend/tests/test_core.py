@@ -30,6 +30,20 @@ def test_extract_skills_and_years():
     assert pre.extract_experience_years("I have 5+ years of experience") == 5.0
 
 
+def test_job_skills_are_split_by_required_and_preferred_section():
+    required, preferred = pre.extract_job_skill_groups(
+        "Requirements: Python and PostgreSQL. Nice to have: Docker and AWS."
+    )
+    assert {"python", "postgresql"} <= set(required)
+    assert {"docker", "aws"} <= set(preferred)
+    assert not set(required) & set(preferred)
+
+
+def test_action_oriented_resume_evidence_is_extracted():
+    evidence = pre.extract_evidence_skills("Skills: Python, SQL. Developed Python services and optimized SQL queries.")
+    assert {"python", "sql"} <= set(evidence)
+
+
 def test_experience_ranges_merge_overlaps_and_ignore_future_years():
     current_year = date.today().year
     text = f"2019-2023; 2021-present; 2020-{current_year + 5}"
@@ -96,6 +110,9 @@ def _synthetic_pairs(n: int = 90, seed: int = 0) -> pd.DataFrame:
                 "jd_skills": jd,
                 "cv_years": float(rng.integers(0, 10)),
                 "jd_years": float(rng.integers(0, 6)),
+                "cv_evidence_skills": cv[: max(0, min(len(cv), keep))],
+                "jd_required_skills": jd[:2],
+                "jd_preferred_skills": jd[2:],
                 "label": label,
             }
         )
@@ -106,8 +123,17 @@ def test_extractor_shape_and_dense_names():
     frame = _synthetic_pairs(30)
     extractor = HybridFeatureExtractor(max_features=50).fit(frame[REQUIRED_COLUMNS])
     matrix = extractor.transform(frame[REQUIRED_COLUMNS])
+    dense = extractor.dense_signals(frame[REQUIRED_COLUMNS])
     assert matrix.shape[0] == 30
-    assert matrix.shape[1] == 2 * extractor.vectorizer_.vocabulary_.__len__() + len(DENSE_FEATURES)
+    assert matrix.shape[1] == 2 * len(extractor.vectorizer_.vocabulary_) + len(DENSE_FEATURES)
+    assert set(("required_skill_coverage", "preferred_skill_coverage", "evidence_weighted_coverage", "related_skill_coverage")) <= set(dense.columns)
+
+
+def test_related_skill_score_does_not_claim_exact_skill_match():
+    from app.core.extractor import _skill_similarity
+
+    assert _skill_similarity("sql", {"postgresql"}) == pytest.approx(0.65)
+    assert _skill_similarity("sql", {"python"}) == 0
 
 
 def test_candidates_are_single_pipelines():

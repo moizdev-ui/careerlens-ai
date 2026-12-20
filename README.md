@@ -7,9 +7,10 @@ Built for CIS-315 Introduction to Artificial Intelligence.
 ## How it works
 
 1. Training pairs come only from the Hugging Face dataset `Saharsha11/job-resume-matching`. Precomputed score fields are excluded from model features.
-2. The pipeline combines TF-IDF text features with ten domain signals. The feature extractor is fitted within each training fold.
+2. The pipeline combines TF-IDF word/phrase features with fourteen domain signals, including required/preferred skill coverage, action-verb skill evidence, and related-skill matches. Related technologies use explicit mappings, not pretrained semantic embeddings. The feature extractor is fitted within each training fold.
 3. Five classifiers are tuned on the training split using randomized search and five-fold stratified cross-validation with macro F1. Class weights are tuned using out-of-fold predictions. All candidates are evaluated on the same balanced test set for each seed; test results do not select the best model.
-4. The learning planner uses A* over a skill prerequisite graph to order missing required skills and their prerequisites by estimated learning hours.
+4. The selected model's probabilities are sigmoid-calibrated using training-only cross-validation. Calibration metrics are reported separately from class-adjusted classification metrics.
+5. The learning planner uses A* over a skill prerequisite graph to order missing required skills and their prerequisites by estimated learning hours.
 
 ## Project layout
 
@@ -101,7 +102,7 @@ Open http://localhost:5173. Select **Load sample** to try a real pair from the d
 
 ## Evaluation
 
-The best candidate is selected by unweighted cross-validated macro F1 on the training split. Reported test metrics use class-adjusted predictions, with decision weights tuned from out-of-fold training predictions. Each seed creates a balanced test set (634 rows), shared by all candidates for that seed; these results do not reflect the dataset's real-world class prevalence. Record experiment results and the team's rationale in `docs/EXPERIMENT_LOG.md`.
+The best candidate is selected by unweighted cross-validated macro F1 on the training split. Reported classification metrics use class-adjusted predictions, with decision weights tuned from out-of-fold training predictions. The selected model's displayed class probabilities are sigmoid-calibrated using training-only cross-validation; Brier score, log loss, and expected calibration error are included in the evaluation report. Each seed creates a balanced test set (634 rows), shared by all candidates for that seed; these results do not reflect the dataset's real-world class prevalence. The saved previous evaluation is compared with the new feature run when available. Record experiment results and the team's rationale in `docs/EXPERIMENT_LOG.md`.
 
 ## Tests
 

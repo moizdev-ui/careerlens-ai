@@ -46,6 +46,7 @@ class DatasetManager:
     def _download(self) -> None:
         from datasets import load_dataset
 
+        RAW_DIR.mkdir(parents=True, exist_ok=True)
         for name in RAW_TABLES:
             dataset = load_dataset(HF_REPO_ID, data_files=f"{name}.csv", split="train")
             dataset.to_pandas().to_csv(RAW_DIR / f"{name}.csv", index=False)
@@ -166,25 +167,42 @@ class DatasetManager:
         return sampled
 
     def _add_features(self, pairs: pd.DataFrame) -> pd.DataFrame:
-        """Cache preprocessing by document ID to avoid repeating work for matched pairs."""
-        cv_cache = {key: self._document(text) for key, text in zip(pairs["candidate_id"], pairs["cv_raw"])}
-        jd_cache = {key: self._document(text) for key, text in zip(pairs["job_id"], pairs["jd_raw"])}
+        cv_documents = pairs[["candidate_id", "cv_raw"]].drop_duplicates("candidate_id")
+        jd_documents = pairs[["job_id", "jd_raw"]].drop_duplicates("job_id")
+        cv_cache = {key: self._resume_features(text) for key, text in zip(cv_documents["candidate_id"], cv_documents["cv_raw"])}
+        jd_cache = {key: self._job_features(text) for key, text in zip(jd_documents["job_id"], jd_documents["jd_raw"])}
         return pd.DataFrame(
             {
                 "candidate_id": pairs["candidate_id"].values,
                 "job_id": pairs["job_id"].values,
                 "category": pairs["category"].values,
                 "label": pairs["label"].values,
-                "cv_text": pairs["candidate_id"].map(lambda k: cv_cache[k][0]).values,
-                "cv_skills": pairs["candidate_id"].map(lambda k: json.dumps(cv_cache[k][1])).values,
+                "cv_text": pairs["candidate_id"].map(lambda k: cv_cache[k]["text"]).values,
+                "cv_skills": pairs["candidate_id"].map(lambda k: json.dumps(cv_cache[k]["skills"])).values,
+                "cv_evidence_skills": pairs["candidate_id"].map(lambda k: json.dumps(cv_cache[k]["evidence_skills"])).values,
                 "cv_years": pairs["cv_years"].values,
-                "jd_text": pairs["job_id"].map(lambda k: jd_cache[k][0]).values,
-                "jd_skills": pairs["job_id"].map(lambda k: json.dumps(jd_cache[k][1])).values,
+                "jd_text": pairs["job_id"].map(lambda k: jd_cache[k]["text"]).values,
+                "jd_skills": pairs["job_id"].map(lambda k: json.dumps(jd_cache[k]["skills"])).values,
+                "jd_required_skills": pairs["job_id"].map(lambda k: json.dumps(jd_cache[k]["required_skills"])).values,
+                "jd_preferred_skills": pairs["job_id"].map(lambda k: json.dumps(jd_cache[k]["preferred_skills"])).values,
                 "jd_years": pairs["jd_years"].values,
                 "cv_raw": pairs["cv_raw"].values,
                 "jd_raw": pairs["jd_raw"].values,
             }
         )
 
-    def _document(self, raw_text: str) -> tuple[str, list[str]]:
-        return self.preprocessor.clean_text(raw_text), self.preprocessor.extract_skills(raw_text)
+    def _resume_features(self, raw_text: str) -> dict:
+        return {
+            "text": self.preprocessor.clean_text(raw_text),
+            "skills": self.preprocessor.extract_skills(raw_text),
+            "evidence_skills": self.preprocessor.extract_evidence_skills(raw_text),
+        }
+
+    def _job_features(self, raw_text: str) -> dict:
+        required, preferred = self.preprocessor.extract_job_skill_groups(raw_text)
+        return {
+            "text": self.preprocessor.clean_text(raw_text),
+            "skills": self.preprocessor.extract_skills(raw_text),
+            "required_skills": required,
+            "preferred_skills": preferred,
+        }

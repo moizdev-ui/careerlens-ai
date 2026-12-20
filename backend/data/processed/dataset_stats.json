@@ -23,7 +23,7 @@
     "SALES": 7123,
     "HR": 6429
   },
-  "train_test_split": "80/20 stratified; training uses all pairs; test set balanced",
+  "train_test_split": "80/20 stratified; test set balanced",
   "excluded_precomputed_columns": [
     "semantic_score",
     "skill_score",

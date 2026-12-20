@@ -9,9 +9,6 @@ MODEL_DIR = BACKEND_DIR / "saved_models"
 REPORT_DIR = BACKEND_DIR / "reports"
 CHART_DIR = REPORT_DIR / "charts"
 
-for _folder in (RAW_DIR, PROCESSED_DIR, MODEL_DIR, REPORT_DIR, CHART_DIR):
-    _folder.mkdir(parents=True, exist_ok=True)
-
 MODEL_INDEX_FILE = MODEL_DIR / "models_index.json"
 SKILL_GRAPH_FILE = MODEL_DIR / "skill_graph.joblib"
 EVALUATION_FILE = REPORT_DIR / "evaluation_summary.json"

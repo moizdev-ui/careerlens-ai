@@ -122,6 +122,15 @@ _EMAIL_RE = re.compile(r"\S+@\S+")
 _TOKEN_RE = re.compile(r"[a-z0-9+#./]+")
 _YEARS_RE = re.compile(r"(\d{1,2}(?:\.\d)?)\s*\+?\s*(?:years?|yrs?)", re.IGNORECASE)
 _RANGE_RE = re.compile(r"((?:19|20)\d{2})\s*(?:-|–|to|until|present|current)\s*((?:19|20)\d{2}|present|current|now)", re.IGNORECASE)
+_SECTION_SPLIT_RE = re.compile(r"[\r\n]+|(?<=[.!?;])\s+")
+_REQUIRED_SECTION_RE = re.compile(r"\b(?:required|must[- ]have|minimum qualifications|qualifications|requirements|essential skills|what you(?:'|’)ll need)\b", re.IGNORECASE)
+_PREFERRED_SECTION_RE = re.compile(r"\b(?:preferred|nice[- ]to[- ]have|desired|bonus|a plus|advantageous)\b", re.IGNORECASE)
+_ACTION_VERB_RE = re.compile(
+    r"\b(?:built|created|designed|developed|implemented|improved|integrated|led|maintained|managed|"
+    r"migrated|optimized|automated|analyzed|analysed|deployed|delivered|engineered|launched|reduced|"
+    r"resolved|secured|streamlined|trained|configured|architected|increased|supported|established)\b",
+    re.IGNORECASE,
+)
 
 
 class TextPreprocessor:
@@ -153,6 +162,30 @@ class TextPreprocessor:
                     found.add(skill)
                     break
         return sorted(found)
+
+    def extract_job_skill_groups(self, text: str) -> tuple[list[str], list[str]]:
+        required: set[str] = set()
+        preferred: set[str] = set()
+        section = "required"
+        for chunk in _SECTION_SPLIT_RE.split(text or ""):
+            if _PREFERRED_SECTION_RE.search(chunk):
+                section = "preferred"
+            elif _REQUIRED_SECTION_RE.search(chunk):
+                section = "required"
+            skills = set(self.extract_skills(chunk))
+            (preferred if section == "preferred" else required).update(skills)
+
+        all_skills = set(self.extract_skills(text or ""))
+        preferred &= all_skills
+        required |= all_skills - preferred
+        return sorted(required), sorted(preferred)
+
+    def extract_evidence_skills(self, text: str) -> list[str]:
+        evidence: set[str] = set()
+        for chunk in _SECTION_SPLIT_RE.split(text or ""):
+            if _ACTION_VERB_RE.search(chunk):
+                evidence.update(self.extract_skills(chunk))
+        return sorted(evidence)
 
     def extract_experience_years(self, text: str) -> float:
         stated = [float(match) for match in _YEARS_RE.findall(text or "")]

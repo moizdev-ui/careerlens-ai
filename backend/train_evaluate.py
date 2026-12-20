@@ -23,7 +23,8 @@ sys.path.insert(0, str(BACKEND_DIR))
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 from sklearn.base import clone  # noqa: E402
-from sklearn.metrics import accuracy_score, confusion_matrix, f1_score, precision_recall_fscore_support  # noqa: E402
+from sklearn.calibration import CalibratedClassifierCV  # noqa: E402
+from sklearn.metrics import accuracy_score, confusion_matrix, f1_score, log_loss, precision_recall_fscore_support  # noqa: E402
 from sklearn.model_selection import train_test_split  # noqa: E402
 
 from app.core.dataset_loader import LABEL_NAMES as CLASS_NAMES  # noqa: E402
@@ -53,8 +54,8 @@ def load_model_frame(path: Path = CLEANED_PAIRS_FILE) -> pd.DataFrame:
     frame = pd.read_csv(path)
     frame["cv_text"] = frame["cv_text"].fillna("")
     frame["jd_text"] = frame["jd_text"].fillna("")
-    frame["cv_skills"] = frame["cv_skills"].apply(json.loads)
-    frame["jd_skills"] = frame["jd_skills"].apply(json.loads)
+    for column in ("cv_skills", "jd_skills", "cv_evidence_skills", "jd_required_skills", "jd_preferred_skills"):
+        frame[column] = frame[column].apply(json.loads)
     return frame
 
 
@@ -95,8 +96,25 @@ def score(y_true: np.ndarray, y_pred: np.ndarray) -> dict:
     }
 
 
-def aggregate(runs: list[dict]) -> dict:
-    keys = ["accuracy", "macro_precision", "macro_recall", "macro_f1"]
+def probability_metrics(y_true: np.ndarray, probabilities: np.ndarray) -> dict[str, float]:
+    one_hot = np.eye(len(CLASS_NAMES))[y_true]
+    confidence = probabilities.max(axis=1)
+    correct = probabilities.argmax(axis=1) == y_true
+    edges = np.linspace(0.0, 1.0, 11)
+    ece = 0.0
+    for lower, upper in zip(edges[:-1], edges[1:]):
+        selected = (confidence >= lower) & (confidence < upper if upper < 1 else confidence <= upper)
+        if selected.any():
+            ece += float(selected.mean()) * abs(float(correct[selected].mean()) - float(confidence[selected].mean()))
+    return {
+        "brier_score": float(np.mean(np.sum((probabilities - one_hot) ** 2, axis=1))),
+        "log_loss": float(log_loss(y_true, probabilities, labels=np.arange(len(CLASS_NAMES)))),
+        "expected_calibration_error": ece,
+    }
+
+
+def aggregate(runs: list[dict], keys: list[str] | None = None) -> dict:
+    keys = keys or ["accuracy", "macro_precision", "macro_recall", "macro_f1"]
     return {
         key: {
             "mean": float(np.mean([run[key] for run in runs])),
@@ -124,6 +142,7 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--train-data", choices=["all", "subset"], default="all")
     parser.add_argument("--n-iter", type=int, default=8, help="Random-search iterations per candidate.")
     args = parser.parse_args(argv)
+    baseline_evaluation = json.loads(EVALUATION_FILE.read_text()) if EVALUATION_FILE.exists() else None
 
     manager = DatasetManager()
     tables = manager.load_raw()
@@ -152,19 +171,29 @@ def main(argv: list[str] | None = None) -> None:
         weights, oof_before, oof_after = tune_class_weights(result.estimator, X_train, y_train, seed=PRIMARY_SEED)
 
         runs = []
+        calibrated_probability_runs = []
         for seed in SEEDS:
             seed_train_full, seed_test = make_split(frame, seed)
             seed_train = training_subset(seed_train_full, args.train_data, seed)
-            model = clone(result.estimator).fit(seed_train[REQUIRED_COLUMNS], seed_train["label"].to_numpy())
+            seed_y = seed_train["label"].to_numpy()
+            test_y = seed_test["label"].to_numpy()
+            model = clone(result.estimator).fit(seed_train[REQUIRED_COLUMNS], seed_y)
             proba = model.predict_proba(seed_test[REQUIRED_COLUMNS])
-            run = score(seed_test["label"].to_numpy(), (proba * weights).argmax(axis=1))
+            weighted_prediction = (proba * weights).argmax(axis=1)
+            run = score(test_y, weighted_prediction)
+            run.update(probability_metrics(test_y, proba))
             run["seed"] = seed
-            run["confusion_matrix"] = confusion_matrix(
-                seed_test["label"].to_numpy(), (proba * weights).argmax(axis=1), labels=[0, 1, 2]
-            ).tolist()
+            run["confusion_matrix"] = confusion_matrix(test_y, weighted_prediction, labels=[0, 1, 2]).tolist()
+            if rank == 0:
+                calibrated = CalibratedClassifierCV(
+                    estimator=clone(result.estimator), method="sigmoid", cv=3
+                ).fit(seed_train[REQUIRED_COLUMNS], seed_y)
+                calibrated_probabilities = calibrated.predict_proba(seed_test[REQUIRED_COLUMNS])
+                calibrated_probability_runs.append(probability_metrics(test_y, calibrated_probabilities))
             runs.append(run)
         per_seed_scores[letter] = runs
-        summary = aggregate(runs)
+        summary = aggregate(runs, ["accuracy", "macro_precision", "macro_recall", "macro_f1", "brier_score", "log_loss", "expected_calibration_error"])
+        calibrated_summary = aggregate(calibrated_probability_runs, ["brier_score", "log_loss", "expected_calibration_error"]) if rank == 0 else None
 
         MatchModel(
             pipeline=result.estimator,
@@ -184,6 +213,7 @@ def main(argv: list[str] | None = None) -> None:
                 "summary": summary,
                 "per_class": per_class_summary(runs),
                 "macro_f1_per_seed": [round(run["macro_f1"], 4) for run in runs],
+                "calibrated_probability_metrics": calibrated_summary,
             }
         )
         index_entries.append({"letter": letter, "candidate": result.name, "file": f"model_{letter}.joblib", "weights": weights.tolist()})
@@ -204,12 +234,21 @@ def main(argv: list[str] | None = None) -> None:
     best_matrix = best_runs[0]["confusion_matrix"]
 
     save_skill_graph(build_skill_graph(), SKILL_GRAPH_FILE)
-    MODEL_INDEX_FILE.write_text(json.dumps({"best": best["letter"], "models": index_entries}, indent=2))
-    MatchModel(
-        pipeline=results[0].estimator,
+    final_calibrator = CalibratedClassifierCV(
+        estimator=clone(results[0].estimator), method="sigmoid", cv=5
+    ).fit(X_train, y_train)
+    calibrated_model = MatchModel(
+        pipeline=final_calibrator,
         class_weights=np.asarray(index_entries[0]["weights"]),
-        metadata={"letter": best["letter"], "candidate": best["candidate"]},
-    ).save(MODEL_DIR / "match_model.joblib")
+        metadata={
+            "letter": best["letter"],
+            "candidate": best["candidate"],
+            "probability_calibration": "sigmoid, 5-fold cross-validation on training data",
+        },
+    )
+    calibrated_model.save(MODEL_DIR / f"model_{best['letter']}.joblib")
+    MODEL_INDEX_FILE.write_text(json.dumps({"best": best["letter"], "models": index_entries}, indent=2))
+    calibrated_model.save(MODEL_DIR / "match_model.joblib")
 
     charts.plot_model_benchmark(best["summary"])
     charts.plot_confusion_matrix(best_matrix, CLASS_NAMES)
@@ -239,6 +278,36 @@ def main(argv: list[str] | None = None) -> None:
         "decision_weights": best["decision_weights"],
         "primary_confusion_matrix": best_matrix,
         "runs": best_runs,
+        "probability_calibration": {
+            "method": "sigmoid calibration using training-only cross-validation",
+            "uncalibrated_test_metrics": {
+                key: best["summary"][key] for key in ("brier_score", "log_loss", "expected_calibration_error")
+            },
+            "calibrated_test_metrics": best["calibrated_probability_metrics"],
+            "baseline_comparison": (
+                {
+                    "baseline_best_model": baseline_evaluation.get("models", [{}])[0].get("candidate"),
+                    "baseline_metrics": {
+                        key: baseline_evaluation["summary"][key]
+                        for key in ("accuracy", "macro_f1")
+                        if key in baseline_evaluation["summary"]
+                    },
+                    "updated_best_model": best["candidate"],
+                    "updated_metrics": {
+                        "accuracy": best["summary"]["accuracy"],
+                        "macro_f1": best["summary"]["macro_f1"],
+                    },
+                    "delta": {
+                        key: best["summary"][key]["mean"] - baseline_evaluation["summary"][key]["mean"]
+                        for key in ("accuracy", "macro_f1")
+                    },
+                    "baseline_calibration_metrics": "not recorded in the previous evaluation",
+                    "test_protocol": "same five seeds and balanced-test construction as the saved baseline",
+                }
+                if baseline_evaluation and "summary" in baseline_evaluation
+                else None
+            ),
+        },
     }
     EVALUATION_FILE.write_text(json.dumps(evaluation, indent=2))
     print(json.dumps({"best": best["letter"], "candidates": [(m["letter"], m["candidate"], round(m["summary"]["macro_f1"]["mean"], 4)) for m in models_report]}, indent=2))

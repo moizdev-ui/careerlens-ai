@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import json
 from dataclasses import dataclass
 from typing import Any
@@ -13,6 +14,7 @@ from app.core.dataset_loader import LABEL_NAMES
 from app.core.extractor import REQUIRED_COLUMNS
 from app.core.models import MatchModel
 from app.core.paths import (
+    CHART_DIR,
     DATASET_STATS_FILE,
     EVALUATION_FILE,
     MODEL_DIR,
@@ -23,7 +25,6 @@ from app.core.paths import (
 )
 from app.core.planner import SkillPathPlanner, build_skill_graph, load_skill_graph
 from app.core.preprocessor import TextPreprocessor
-from app.core.visualizer import ChartGenerator
 
 PARTIAL_CREDIT_FOR_MEDIUM = 0.5
 
@@ -37,6 +38,9 @@ class CandidateDocument:
     clean_text: str
     skills: list[str]
     years: float
+    evidence_skills: list[str]
+    required_skills: list[str]
+    preferred_skills: list[str]
 
 
 class MatchService:
@@ -44,7 +48,6 @@ class MatchService:
 
     def __init__(self) -> None:
         self.preprocessor = TextPreprocessor()
-        self.charts = ChartGenerator()
         self.models: dict[str, MatchModel] = {}
         self.best_letter: str | None = None
         self._load_models()
@@ -96,8 +99,8 @@ class MatchService:
             raise ModelNotReadyError("Run backend/train_evaluate.py to create the evaluation summary.")
         report = json.loads(EVALUATION_FILE.read_text())
         report["charts"] = {
-            "benchmark": self.charts.plot_model_benchmark(report["summary"], save_as=None),
-            "confusion_matrix": self.charts.plot_confusion_matrix(report["primary_confusion_matrix"], LABEL_NAMES, save_as=None),
+            "benchmark": self._chart_image("model_benchmark_5run.png"),
+            "confusion_matrix": self._chart_image("best_model_confusion_matrix.png"),
         }
         report["dataset"] = self._dataset_stats()
         return report
@@ -106,7 +109,7 @@ class MatchService:
         letter, model = self._model(model_letter)
         cv_raw = self.preprocessor.extract_text_from_pdf(pdf_bytes) if pdf_bytes else cv_source
         cv = self._document(cv_raw)
-        job = self._document(job_description)
+        job = self._document(job_description, is_job=True)
         if not cv.clean_text:
             raise ValueError("The resume is empty. Upload a readable PDF or paste the resume text.")
         if not job.clean_text:
@@ -146,7 +149,7 @@ class MatchService:
             raise ValueError("The resume is empty. Upload a readable PDF or paste the resume text.")
         rows = []
         for job_entry in jobs:
-            job = self._document(job_entry["description"])
+            job = self._document(job_entry["description"], is_job=True)
             frame = self._frame(cv, job)
             probabilities = model.predict_proba(frame)[0]
             tier = int(model.predict(frame)[0])
@@ -193,11 +196,15 @@ class MatchService:
         gap = format_years(required_years - candidate_years)
         return f"You have {candidate}. The job asks for {required}, so you are {gap} short."
 
-    def _document(self, raw_text: str) -> CandidateDocument:
+    def _document(self, raw_text: str, is_job: bool = False) -> CandidateDocument:
+        required, preferred = self.preprocessor.extract_job_skill_groups(raw_text) if is_job else ([], [])
         return CandidateDocument(
             clean_text=self.preprocessor.clean_text(raw_text),
             skills=self.preprocessor.extract_skills(raw_text),
             years=self.preprocessor.extract_experience_years(raw_text),
+            evidence_skills=self.preprocessor.extract_evidence_skills(raw_text) if not is_job else [],
+            required_skills=required,
+            preferred_skills=preferred,
         )
 
     @staticmethod
@@ -211,6 +218,9 @@ class MatchService:
                     "jd_skills": job.skills,
                     "cv_years": cv.years,
                     "jd_years": job.years,
+                    "cv_evidence_skills": cv.evidence_skills,
+                    "jd_required_skills": job.required_skills or job.skills,
+                    "jd_preferred_skills": job.preferred_skills,
                 }
             ],
             columns=REQUIRED_COLUMNS,
@@ -221,6 +231,10 @@ class MatchService:
         if not SAMPLE_JOBS_FILE.exists():
             return []
         return json.loads(SAMPLE_JOBS_FILE.read_text())[:limit]
+
+    @staticmethod
+    def _chart_image(filename: str) -> str:
+        return base64.b64encode((CHART_DIR / filename).read_bytes()).decode("ascii")
 
     @staticmethod
     def _dataset_stats() -> dict[str, Any] | None:

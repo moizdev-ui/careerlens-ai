@@ -34,7 +34,7 @@ class CandidateSpec:
 def build_candidates() -> dict[str, CandidateSpec]:
     feature_space = {
         "features__max_features": [1000, 1500, 2500],
-        "features__ngram_range": [(1, 1), (1, 2)],
+        "features__ngram_range": [(1, 1), (1, 2), (1, 3)],
         "features__svd_components": [0],
     }
 
@@ -80,7 +80,7 @@ def build_candidates() -> dict[str, CandidateSpec]:
             ),
             params={
                 "features__max_features": [1500, 2500],
-                "features__ngram_range": [(1, 2)],
+                "features__ngram_range": [(1, 2), (1, 3)],
                 "features__svd_components": [100, 200],
                 "classifier__learning_rate": loguniform(0.03, 0.3),
                 "classifier__max_leaf_nodes": [15, 31, 63],
