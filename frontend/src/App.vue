@@ -7,7 +7,12 @@ const views = {
   match: { label: 'Match', component: MatchView },
   performance: { label: 'Performance', component: PerformanceView },
 }
-const current = ref('match')
+const current = ref(window.location.hash === '#performance' ? 'performance' : 'match')
+
+function selectView(key) {
+  current.value = key
+  window.history.replaceState(null, '', key === 'performance' ? '#performance' : window.location.pathname + window.location.search)
+}
 </script>
 
 <template>
@@ -19,7 +24,7 @@ const current = ref('match')
           v-for="(view, key) in views"
           :key="key"
           :aria-current="current === key ? 'page' : undefined"
-          @click="current = key"
+          @click="selectView(key)"
         >
           {{ view.label }}
         </button>
