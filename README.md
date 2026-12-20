@@ -2,7 +2,7 @@
 
 A resume-to-job matching app. Upload a PDF or paste resume text and a job description to see a model-based match estimate, experience summary, missing skills, and an ordered learning plan.
 
-Built for CIS-315 Introduction to Artificial Intelligence.
+
 
 ## How it works
 
