@@ -1,27 +1,34 @@
 {
-  "candidate_id": "cand_00302",
-  "job_id": "3901981623",
-  "category": "INFORMATION-TECHNOLOGY",
-  "label": "Weak Match",
-  "candidate_experience_years": 1.0,
-  "required_experience_years": 0.0,
+  "candidate_id": "sample_finance_001",
+  "job_id": "sample_finance_role_001",
+  "category": "ACCOUNTING",
+  "label": "Medium Match",
+  "candidate_experience_years": 15.0,
+  "required_experience_years": 8.0,
   "resume_skills": [
-    ".net",
-    "data engineering",
-    "elasticsearch",
-    "hadoop",
-    "machine learning",
-    "mongodb",
-    "mysql",
-    "nlp",
+    "accounting",
+    "budgeting & forecasting",
+    "data analysis",
+    "excel",
+    "financial analysis",
+    "leadership",
     "power bi",
-    "python",
-    "redis",
+    "project management",
+    "risk & compliance",
     "sql"
   ],
   "job_skills": [
-    "networking"
+    "accounting",
+    "budgeting & forecasting",
+    "communication",
+    "data analysis",
+    "excel",
+    "leadership",
+    "power bi",
+    "project management",
+    "risk & compliance",
+    "sql"
   ],
-  "resume_text": "Target position: Database Administrator (DBA) Objective: Skills: data scientist, data analyst, software development, machine learning, natural language processing, business solutions, process flow, logistic regression, mysql, mongodb, python, powerbi, hadoop, asp.net mvc strong understanding of database design, database administrator dba, database management, elasticsearch, mysql database, nosql database, redis, data science Education: ['B.E. (Data Engineering)'] ['Data Engineering'] ['Rajiv Gandhi Proudyogiki Vishwavidyalaya (RGPV), Bhopal'] Bachelor of Science (BSc) in Computer Science Experience: At least 1 year ['Data Scientist'] Database Design & Development SQL Query Optimization Data Integrity & Security BI Solutions Development ETL Process Implementation Database Maintenance Backup & Restore Management Index Rebuilding & Performance Tuning SQL Server Clustering & High Availability SQL Server Replication High Availability Group Management Database Monitoring & Troubleshooting Database Design & Development SQL Query Optimization Data Integrity & Security BI Solutions Development ETL Process Implementation Database Maintenance Backup & Restore Management Index Rebuilding & Performance Tuning SQL Server Clustering & High Availability SQL Server Replication High Availability Group Management Database Monitoring & Troubleshooting ['Jun 2019'] ['Till Date']",
-  "job_description": "***FOR IMMEDIATE CONSIDERATION, PLEASE MESSAGE VALERIE NIELSEN (QUICKEST IS EMAIL - IT'S ON THE FRONT PAGE OF MY LINKEDIN)** I DON'T WANT YOU TO GET LOST IN THE SEA OF APPLICANTS!\nFUNCTIONAL ROLE: IT ADMINISTRATOR / SYSTEMS ADMINISTRATORSALARY: 85,000 - 100,000LOCATION: CENTURY CITY, CA \nOUR CLIENT IN THE HOSPITALITY INDUSTRY IS SEEKING A HANDS-ON IT SUPPORT ADMINISTRATOR TO JOIN THE TEAM! THE IDEAL CANDIDATE WILL BE A HANDS ON IN POS SYSTEMS. YOU WILL OVERSEE AND CREATE SCALABLE SOLUTIONS AND MAKE A HUGE IMPACT IN THE COMPANY. IF YOU HAVE WHAT IT TAKES, THEN LOOK NO FURTHER!\nMUST HAVES:KNOWLEDGE OF NETWORK INFRASTRUCTURE, INCLUDING CAT5 / 6 CABLING, WIRELESS NETWORKS, NETWORK SWITCHES, WAN/LAN, DOMAIN CONTROLLERPOS EXPERIENCE (OPERA IS THE PREFERRED SYSTEM)MSP EXPERIENCE IS NICE TO HAVEACTIVE DIRECTORY, FIREWALL AND VPN APPLICATIONS. EXTENSIVE KNOWLEDGE OF ACTIVE DIRECTORY, MANAGEMENT, AND IMPLEMENTATIONS"
+  "resume_text": "Senior accountant and financial analyst with 15 years of experience in accounting, financial analysis, audit, compliance, forecasting, budgeting, procurement, financial reporting, and healthcare operations. Skilled in Excel, general ledger, reconciliation, financial statements, payroll, contract management, internal controls, process improvement, SQL, Power BI, data analysis, project management, and leadership.",
+  "job_description": "Senior manager of distribution finance. Requires a bachelor's degree in accounting or finance and 8 years of progressive experience in accounting and controllership, including 3 years of manufacturing cost experience. Lead budgeting, forecasting, procurement, capital investment, financial statements, audit, compliance, inventory, financial operations, data analysis, project management, and team leadership. Advanced Excel, SQL, Power BI, ERP, Hyperion, GAAP, and communication skills required."
 }
